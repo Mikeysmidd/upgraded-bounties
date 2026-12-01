@@ -909,3 +909,771 @@ local function picker_bounty(def)
     bounty(def)
 end
 
+--- (below will follow SMODS.destroy_cards)
+
+picker_bounty {
+    key = 'hook', blind = 'bl_hook', boss = 'The Hook', pos = { x = 0, y = 0 },
+    text = {
+        'Choose up to {C:attention}2{} cards,',
+        'destroy them',
+        '{C:inactive}(Use opens your deck){}',
+    },
+    picker = { min = 1, max = 2, title = 'The Hook', line1 = 'Choose up to 2 cards', line2 = 'to destroy' },
+    use = function(self, card)
+        local picks = take_picks(card)
+        if not picks[1] then log('The Hook bounty: nothing picked'); return end
+        log('The Hook bounty: destroyed ' .. describe_cards(picks))
+        for i, c in ipairs(picks) do
+            if c.area ~= G.play then draw_card(c.area, G.play, i * 100 / #picks, 'up', nil, c, 0.08) end
+        end
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.6, func = function()
+            play_sound('tarot1')
+            card:juice_up(0.3, 0.5)
+            SMODS.destroy_cards(picks, nil, true)
+            --- v1: a card something protects goes back to the deck, never left in play.
+            for _, c in ipairs(picks) do
+                if not c.getting_sliced and c.area == G.play then draw_card(G.play, G.deck, 50, 'up', nil, c) end
+            end
+            return true
+        end }))
+        delay(0.6)
+    end,
+}
+
+picker_bounty {
+    key = 'flint', blind = 'bl_flint', boss = 'The Flint', pos = { x = 2, y = 2 },
+    text = {
+        'Choose a poker hand,',
+        'double its level and',
+        'current {C:chips}Chips{} and {C:mult}Mult{}',
+        '{C:inactive}(Use opens your poker hands){}',
+    },
+    picker = { kind = 'hand', title = 'The Flint', line1 = 'Choose a poker hand', line2 = 'to double its level, Chips and Mult' },
+    use = function(self, card)
+        local pick = take_pick(card)
+        local hand = pick and pick.hand
+        if not (hand and G.GAME.hands[hand]) then log('The Flint bounty: nothing picked'); return end
+        local h = G.GAME.hands[hand]
+        local lv = h.level or 1
+        log('The Flint bounty: ' .. hand .. ' level ' .. lv .. ', ' .. tostring(h.chips) .. ' X ' .. tostring(h.mult) .. ' doubled')
+        SMODS.upgrade_poker_hands({ hands = hand, func = function(v) return v * 2 end, level_up = lv, from = card })
+    end,
+}
+
+picker_bounty {
+    key = 'serpent', blind = 'bl_serpent', boss = 'The Serpent', pos = { x = 0, y = 3 },
+    text = {
+        'Add {C:attention}3{} cards to your deck,',
+        'you choose each one\'s',
+        '{C:attention}Enhancement{}',
+        '{C:inactive}(Random rank and suit){}',
+    },
+    picker = { kind = 'serpent', title = 'The Serpent', line1 = 'Choose an Enhancement', line2 = 'for each new card' },
+    use = function(self, card)
+        local pick = take_pick(card)
+        if not (pick and pick.fronts and pick.fronts[1]) then log('The Serpent bounty: nothing picked'); return end
+        local new_cards = {}
+        --- Created in an event, after the bounty card's juice, as Cerulean Bell and Marble do.
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
+            play_sound('tarot1')
+            card:juice_up(0.3, 0.5)
+            for i, fk in ipairs(pick.fronts) do
+                local enh = pick.enh[i]
+                if G.P_CARDS[fk] and G.P_CENTERS[enh] then
+                    local c = create_playing_card({ front = G.P_CARDS[fk], center = G.P_CENTERS[enh] }, G.play, nil, i > 1, { G.C.SECONDARY_SET.Enhanced })
+                    new_cards[#new_cards + 1] = c
+                end
+            end
+            log('The Serpent bounty: added ' .. describe_cards(new_cards) .. ' (' .. table.concat(pick.enh, ', ') .. ')')
+            playing_card_joker_effects(new_cards)
+            return true
+        end }))
+        delay(0.8)
+        G.E_MANAGER:add_event(Event({ func = function()
+            for i, c in ipairs(new_cards) do
+                if c.area == G.play then draw_card(G.play, G.deck, i * 100 / #new_cards, 'up', nil, c, 0.08) end
+            end
+            return true
+        end }))
+    end,
+}
+
+picker_bounty {
+    key = 'bell', blind = 'bl_final_bell', boss = 'Cerulean Bell', pos = { x = 3, y = 3 },
+    text = {
+        'Choose a card,',
+        'make {C:attention}3{} copies of it',
+        '{C:inactive}(Use opens your deck){}',
+    },
+    picker = { min = 1, max = 1, title = 'Cerulean Bell', line1 = 'Choose a card', line2 = 'to make 3 copies of' },
+    use = function(self, card)
+        local orig = take_picks(card)[1]
+        if not orig then log('Cerulean Bell bounty: nothing picked'); return end
+        log('Cerulean Bell bounty: 3 copies of ' .. describe_cards({ orig }))
+        if orig.area ~= G.play then draw_card(orig.area, G.play, 50, 'up', nil, orig, 0.1) end
+        local shown = { orig }
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
+            play_sound('tarot1')
+            card:juice_up(0.3, 0.5)
+            local new_cards = {}
+            for i = 1, 3 do
+                G.playing_card = (G.playing_card and G.playing_card + 1) or 1
+                local c = copy_card(orig, nil, nil, G.playing_card)
+                c:add_to_deck()
+                table.insert(G.playing_cards, c)
+                G.play:emplace(c)
+                c:start_materialize(nil, i > 1)
+                new_cards[#new_cards + 1] = c
+                shown[#shown + 1] = c
+            end
+            playing_card_joker_effects(new_cards)
+            return true
+        end }))
+        delay(0.8)
+        G.E_MANAGER:add_event(Event({ func = function()
+            for i, c in ipairs(shown) do
+                if c.area == G.play then draw_card(G.play, G.deck, i * 100 / #shown, 'up', nil, c, 0.08) end
+            end
+            return true
+        end }))
+    end,
+}
+
+local function highlighted_joker()
+    local j = G.jokers and G.jokers.highlighted and G.jokers.highlighted[1]
+    if j and j.area == G.jokers and not j.removed and not j.getting_sliced then return j end
+end
+
+bounty {
+    key = 'acorn', blind = 'bl_final_acorn', boss = 'Amber Acorn', pos = { x = 2, y = 3 },
+    text = {
+        'Choose a Joker,',
+        'duplicate it',
+        '{C:inactive}(Highlight a Joker, then Use.{}',
+        '{C:inactive}Needs room. The copy{}',
+        '{C:inactive}is never Negative){}',
+    },
+    can_use = function(self, card)
+        return highlighted_joker() and #G.jokers.cards < G.jokers.config.card_limit and true or false
+    end,
+    use = function(self, card)
+        local target = highlighted_joker()
+        if not target then return end
+        log('Amber Acorn bounty: duplicated ' .. tostring(target.config.center.key))
+        juice(card)
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.2, func = function()
+            if target.area ~= G.jokers then return true end
+            local copy = copy_card(target, nil, nil, nil, target.edition and target.edition.negative)
+            copy:start_materialize()
+            copy:add_to_deck()
+            if copy.edition and copy.edition.negative then copy:set_edition(nil, true) end
+            G.jokers:emplace(copy)
+            return true
+        end }))
+        delay(0.6)
+    end,
+}
+
+bounty {
+    key = 'heart', blind = 'bl_final_heart', boss = 'Crimson Heart', pos = { x = 4, y = 3 },
+    text = {
+        'Choose a Joker,',
+        'make it {C:dark_edition}Negative{}',
+        '{C:inactive}(Highlight a Joker, then Use.{}',
+        '{C:inactive}Replaces its edition){}',
+    },
+    loc_vars = function(self, info_queue, card)
+        info_queue[#info_queue + 1] = G.P_CENTERS.e_negative
+        return {}
+    end,
+    can_use = function(self, card)
+        local j = highlighted_joker()
+        return j and not (j.edition and j.edition.negative) and true or false
+    end,
+    use = function(self, card)
+        local target = highlighted_joker()
+        if not target then return end
+        log('Crimson Heart bounty: ' .. tostring(target.config.center.key) .. ' made Negative')
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
+            if target.area == G.jokers then
+                target:set_edition({ negative = true }, true)
+                check_for_unlock({ type = 'have_edition' })
+            end
+            card:juice_up(0.3, 0.5)
+            return true
+        end }))
+        delay(0.6)
+    end,
+}
+
+BB.pos = BB.pos or {}
+table.sort(BB.order, function(a, b) return (BB.pos[a] or 99) < (BB.pos[b] or 99) end)
+
+local function boss_colour(blind_key)
+    local b = blind_key and G.P_BLINDS[blind_key]
+    return (b and b.boss_colour) or BOSS_RED
+end
+
+SMODS.Booster {
+    key = 'bounty',
+    kind = 'BossBounty',
+    name = 'Boss Bounty Pack',
+    atlas = 'bounties',
+    pos = { x = 0, y = 4 },
+    config = { extra = 1, choose = 1 },
+    cost = 0,
+    weight = 0,
+    unlocked = true,
+    discovered = true,
+    no_collection = true,
+    draw_hand = false,
+    loc_txt = { name = 'Boss Bounty', text = { 'Your bounty for', 'beating the boss' }, group_name = 'Boss Bounty' },
+    in_pool = function(self, args) return false end,
+    create_card = function(self, card, i)
+        return {
+            key = (BB.open and BB.open.center) or BB.order[1],
+            area = G.pack_cards,
+            skip_materialize = true,
+            no_edition = true,
+        }
+    end,
+    ease_background_colour = function(self)
+        local col = boss_colour(BB.open and BB.open.blind)
+        ease_colour(G.C.DYN_UI.MAIN, col)
+        ease_background_colour({ new_colour = col, special_colour = G.C.BLACK, contrast = 2 })
+    end,
+    particles = function(self)
+        G.booster_pack_sparkles = Particles(1, 1, 0, 0, {
+            timer = 0.015, scale = 0.2, initialize = true, lifespan = 1, speed = 1.1, padding = -1,
+            attach = G.ROOM_ATTACH, colours = { G.C.WHITE, BOSS_RED, boss_colour(BB.open and BB.open.blind) }, fill = true,
+        })
+        G.booster_pack_sparkles.fade_alpha = 1
+        G.booster_pack_sparkles:fade(1, 0)
+    end,
+}
+
+function BB.enqueue(blind_key, data, test)
+    local center = BB.by_blind[blind_key]
+    if not center then
+        log('Beaten ' .. tostring(blind_key) .. ': no bounty for this boss, nothing queued')
+        return
+    end
+    data = data or {}
+    if blind_key == 'bl_serpent' and not (type(data.fronts) == 'table' and data.fronts[1]) then
+        data.fronts = roll_serpent()
+        log('The Serpent rolled: ' .. table.concat(data.fronts, ', '))
+    end
+    local st = run_state()
+    st.queue[#st.queue + 1] = { boss = blind_key, data = data, test = test or nil }
+    st.count[blind_key] = (st.count[blind_key] or 0) + 1
+    BB.saved = false
+    log('Bounty queued' .. (test and ' (test)' or '') .. ': ' .. BB.label[center] .. ' (#' .. st.count[blind_key] .. ' this run)')
+end
+
+local function open_booster(center_key, size)
+    local card = Card(G.play.T.x + G.play.T.w / 2 - G.CARD_W * 1.27 / 2,
+        G.play.T.y + G.play.T.h / 2 - G.CARD_H * 1.27 / 2, G.CARD_W * 1.27, G.CARD_H * 1.27,
+        G.P_CARDS.empty, G.P_CENTERS[center_key], { bypass_discovery_center = true, bypass_discovery_ui = true })
+    card.cost = 0
+    card.from_tag = true
+    if size then card.ability.extra = size end
+    G.CONTROLLER.locks.ntgbb_open = true
+    G.E_MANAGER:add_event(Event({
+        trigger = 'after', delay = 0.6, blocking = false, blockable = false, no_delete = true,
+        func = function() G.CONTROLLER.locks.ntgbb_open = nil; return true end,
+    }))
+    G.FUNCS.use_card({ config = { ref_table = card } }, nil, true)
+    card:start_materialize()
+end
+
+local function shop_is_idle()
+    return G.STATE == G.STATES.SHOP and G.STATE_COMPLETE
+        and G.shop and not G.shop.alignment.offset.py
+        and not G.booster_pack and not G.pack_cards
+        and BB.shop_ready and BB.saved
+        and not G.SETTINGS.paused
+        and not G.CONTROLLER.locked
+        and not G.CONTROLLER.is_cursor_down
+        and not G.CONTROLLER.locks.toggle_shop
+        and not (G.GAME.STOP_USE and G.GAME.STOP_USE > 0)
+end
+
+function BB.pending()
+    local st = G.GAME and G.GAME.ntgbb
+    return cfg.enabled and not BB.open and st and st.queue and st.queue[1] and true or false
+end
+
+local function ready_before_shop()
+    return G.STATE == G.STATES.SHOP and not G.STATE_COMPLETE
+        and not G.shop
+        and not G.booster_pack and not G.pack_cards
+        and not G.SETTINGS.paused
+        and not G.CONTROLLER.locked
+        and not G.CONTROLLER.is_cursor_down
+        and not (G.GAME.STOP_USE and G.GAME.STOP_USE > 0)
+end
+
+local SUBPACKS = { standard = 'p_standard_mega_1', arcana = 'p_arcana_mega_1' }
+
+function BB.open_next()
+    local st = run_state()
+    local entry = st.queue[1]
+    if not entry then return false end
+    if entry.kind then
+        local key = SUBPACKS[entry.kind]
+        if not (key and G.P_CENTERS[key]) then
+            table.remove(st.queue, 1); BB.saved = false
+            log('Dropped a pack that cannot open: ' .. tostring(entry.kind))
+            return false
+        end
+        BB.open = { kind = entry.kind }
+        log('Opening ' .. key)
+        open_booster(key)
+        return true
+    end
+    local center = BB.by_blind[entry.boss]
+    if not (center and G.P_CENTERS[center]) then
+        table.remove(st.queue, 1); BB.saved = false
+        log('Dropped a queued bounty with no card: ' .. tostring(entry.boss))
+        return false
+    end
+    BB.open = { blind = entry.boss, center = center, resolved = false }
+    log('Opening bounty: ' .. BB.label[center])
+    open_booster('p_ntgbb_bounty', 1 - ((G.GAME.modifiers or {}).booster_size_mod or 0))
+    return true
+end
+
+function BB.try_open()
+    if BB.pending() and shop_is_idle() then BB.open_next() end
+end
+
+function BB.take(center_key)
+    if not (BB.open and not BB.open.kind and not BB.open.resolved) then return nil end
+    BB.open.resolved = true
+    local st = run_state()
+    local entry = table.remove(st.queue, 1)
+    BB.saved = false
+    st.taken[center_key] = (st.taken[center_key] or 0) + 1
+    log('Taken: ' .. (BB.label[center_key] or center_key) .. ' bounty (x' .. st.taken[center_key] .. ' this run)')
+    return entry
+end
+
+local ref_end_consumeable = G.FUNCS.end_consumeable
+G.FUNCS.end_consumeable = function(e, delayfac)
+    if BB.open then
+        local st = run_state()
+        if BB.open.kind then
+            table.remove(st.queue, 1); BB.saved = false
+            log('Pack closed: ' .. BB.open.kind)
+        elseif not BB.open.resolved then
+            table.remove(st.queue, 1); BB.saved = false
+            log('Skipped: ' .. (BB.label[BB.open.center] or '?') .. ' bounty')
+        end
+        BB.open = nil
+    end
+    return ref_end_consumeable(e, delayfac)
+end
+
+local ref_add_round_eval_row = add_round_eval_row
+function add_round_eval_row(config)
+    if not (config and config.name == 'bottom' and BB.pending()) then
+        return ref_add_round_eval_row(config)
+    end
+    local scale = 0.9
+    delay(0.4)
+    G.E_MANAGER:add_event(Event({
+        trigger = 'before', delay = 0.5,
+        func = function()
+            UIBox {
+                definition = { n = G.UIT.ROOT, config = { align = 'cm', colour = G.C.CLEAR }, nodes = {
+                    { n = G.UIT.R, config = { id = 'cash_out_button', align = 'cm', padding = 0.1, minw = 7, r = 0.15,
+                        colour = BOSS_RED, shadow = true, hover = true, one_press = true, button = 'cash_out',
+                        focus_args = { snap_to = true } }, nodes = {
+                        { n = G.UIT.C, config = { align = 'cm' }, nodes = {
+                            { n = G.UIT.R, config = { align = 'cm' }, nodes = {
+                                { n = G.UIT.T, config = { text = localize('b_cash_out') .. ': ', scale = 1, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
+                                { n = G.UIT.T, config = { text = localize('$') .. format_ui_value(config.dollars), scale = 1.2 * scale, colour = G.C.WHITE, shadow = true, juice = true } },
+                            } },
+                            { n = G.UIT.R, config = { align = 'cm' }, nodes = {
+                                { n = G.UIT.T, config = { text = '+ Bounty', scale = 0.45, colour = G.C.WHITE, shadow = true } },
+                            } },
+                        } },
+                    } },
+                } },
+                config = { align = 'tmi', offset = { x = 0, y = 0.25 }, major = G.round_eval },
+            }
+            G.GAME.current_round.dollars = config.dollars
+            play_sound('coin6', config.pitch or 1)
+            G.VIBRATION = G.VIBRATION + 1
+            return true
+        end,
+    }))
+end
+
+local function blind_key()
+    local b = G.GAME and G.GAME.blind
+    return b and b.config and b.config.blind and b.config.blind.key
+end
+
+THIS_MOD.calculate = function(self, context)
+    if not cfg.enabled then return end
+    if context.starting_shop then
+        BB.shop_ready = true   -- a fresh shop is built and filled (dump/game.lua:3352)
+        return
+    end
+    if not context.main_eval or context.individual or context.repetition then return end
+    local st = run_state()
+
+    if context.setting_blind then
+        --- A new blind is being played (not called on a skip, dump/functions/button_callbacks.lua:2817).
+        st.arm_active, st.arm_pending = st.arm_pending, 0
+        st.tooth_taken = 0
+        for _, c in ipairs(G.playing_cards or {}) do c.ability.ntgbb_pillar = nil end
+        if st.arm_active > 0 then log('The Arm bounty active: +' .. st.arm_active .. ' level per hand this blind') end
+
+    elseif context.before then
+        --- Fires only for hands the blind does not debuff (dump/functions/state_events.lua:633):
+        --- a dead hand earns no level (Nick, 16 Oct). Scoring reads the hand's values
+        --- after this context (state_events.lua:662), so the new level scores now.
+        if st.arm_active > 0 and context.scoring_name and G.GAME.hands[context.scoring_name] then
+            level_up_hand(nil, context.scoring_name, nil, st.arm_active)
+        end
+
+    elseif context.after then
+        --- Flagged even when Chicot or Luchador disabled it: the boss still pays (decision 7).
+        if blind_key() == 'bl_pillar' then
+            for _, c in ipairs(context.full_hand or {}) do c.ability.ntgbb_pillar = true end
+        end
+
+    elseif context.press_play then
+        --- The Tooth charges $1 per played card in an event (dump/blind.lua:532-541); this
+        --- event runs after it, with the same cards in play (verify_B).
+        if blind_key() == 'bl_tooth' and not G.GAME.blind.disabled then
+            G.E_MANAGER:add_event(Event({ func = function()
+                local s = run_state()
+                s.tooth_taken = s.tooth_taken + #G.play.cards
+                log('The Tooth took $' .. #G.play.cards .. ' (total $' .. s.tooth_taken .. ')')
+                return true
+            end }))
+        end
+
+    elseif context.end_of_round then
+        if context.beat_boss then
+            local key = blind_key()
+            local data = {}
+            if key == 'bl_mouth' then
+                data.hand = G.GAME.blind.only_hand or context.scoring_name
+            elseif key == 'bl_tooth' then
+                data.tooth = st.tooth_taken
+            end
+            if context.game_over then
+                --- end_of_round also fires when the boss kills you (dump/functions/state_events.lua:96-107);
+                --- Mr. Bones can still save the run in this same pass, and the game only settles it
+                --- right after (SMODS.saved, :108, then G.STATE = GAME_OVER, :114-115). So decide in an
+                --- event that runs once that has happened: saved pays (decision 3), a real loss pays nothing.
+                G.E_MANAGER:add_event(Event({ func = function()
+                    if G.STATE ~= G.STATES.GAME_OVER then
+                        log('Beaten ' .. tostring(key) .. ' (saved from a loss)')
+                        BB.enqueue(key, data)
+                    else
+                        log('Lost to ' .. tostring(key) .. ': no bounty')
+                    end
+                    return true
+                end }))
+            else
+                log('Beaten ' .. tostring(key))
+                BB.enqueue(key, data)
+            end
+        end
+        st.arm_active = 0
+    end
+end
+
+local ref_update_shop = Game.update_shop
+function Game:update_shop(dt)
+    if BB.deferred_shop and BB.saved and not BB.open and not G.booster_pack and not G.pack_cards then
+        BB.deferred_shop = false
+        G.STATE_COMPLETE = false
+    end
+    local restoring = G.load_shop_jokers or G.load_shop_vouchers or G.load_shop_booster
+    if not G.STATE_COMPLETE and not G.shop and not restoring and BB.pending() then
+        BB.shop_ready = false
+        if ready_before_shop() and BB.open_next() then
+            BB.deferred_shop = true
+        end
+        return
+    end
+    if not G.STATE_COMPLETE then
+        BB.shop_ready = false
+        BB.shop_loading = (G.load_shop_jokers or G.load_shop_vouchers or G.load_shop_booster) and true or false
+        if not BB.shop_loading then BB.saved = false end
+    end
+    local ret = ref_update_shop(self, dt)
+    if BB.shop_loading and not (G.load_shop_jokers or G.load_shop_vouchers or G.load_shop_booster) then
+        BB.shop_loading = false
+        BB.shop_ready = true
+    end
+    BB.try_open()
+    return ret
+end
+
+local ref_save_run = save_run
+function save_run(...)
+    local ret = ref_save_run(...)
+    if G.STATE == G.STATES.SHOP then BB.saved = true end
+    return ret
+end
+
+local ref_set_blind = Blind.set_blind
+function Blind:set_blind(blind, reset, silent)
+    local ret = ref_set_blind(self, blind, reset, silent)
+    local st = G.GAME and G.GAME.ntgbb
+    if blind and st and (st.wall or 0) > 0 and type(self.chips) == 'number' and self.chips > 0 then
+        self.chips = math.floor(self.chips + 0.5)
+        self.chip_text = number_format(self.chips)
+    end
+    return ret
+end
+
+local ref_disable = Blind.disable
+function Blind:disable(...)
+    local ret = ref_disable(self, ...)
+    local st = G.GAME and G.GAME.ntgbb
+    if st and (st.wall or 0) > 0 and type(self.chips) == 'number' and self.chips ~= math.floor(self.chips) then
+        self.chips = math.floor(self.chips + 0.5)
+        self.chip_text = number_format(self.chips)
+    end
+    return ret
+end
+
+local ref_apply_to_run = Card.apply_to_run
+function Card:apply_to_run(center)
+    local ret = ref_apply_to_run(self, center)
+    local name = (center and center.name) or (self and self.ability and self.ability.name)
+    local st = G.GAME and G.GAME.ntgbb
+    if (name == 'Seed Money' or name == 'Money Tree') and st and (st.interest_bonus or 0) > 0 then
+        local bonus = st.interest_bonus
+        G.E_MANAGER:add_event(Event({ func = function()
+            G.GAME.interest_cap = (G.GAME.interest_cap or 25) + bonus
+            log('The Ox bonus re-added after ' .. name .. ': cap ' .. G.GAME.interest_cap)
+            return true
+        end }))
+    end
+    return ret
+end
+
+local ref_copy_card = copy_card
+function copy_card(...)
+    local c = ref_copy_card(...)
+    if c and c.ability then c.ability.ntgbb_vessel = nil end
+    return c
+end
+
+local function is_vessel_soul(card)
+    return card and card.config and card.config.center and card.config.center.key == 'c_soul'
+        and card.ability and card.ability.ntgbb_vessel
+end
+
+local ref_can_use = Card.can_use_consumeable
+function Card:can_use_consumeable(any_state, skip_check)
+    if is_vessel_soul(self) then
+        if not skip_check and ((G.play and #G.play.cards > 0) or G.CONTROLLER.locked
+            or (G.GAME.STOP_USE and G.GAME.STOP_USE > 0)) then return false end
+        if any_state or (G.STATE ~= G.STATES.HAND_PLAYED and G.STATE ~= G.STATES.DRAW_TO_HAND and G.STATE ~= G.STATES.PLAY_TAROT) then
+            return true
+        end
+        return false
+    end
+    return ref_can_use(self, any_state, skip_check)
+end
+
+local ref_use_consumeable = Card.use_consumeable
+function Card:use_consumeable(area, copier)
+    if is_vessel_soul(self) and not self.debuff then
+        stop_use()
+        if not copier then set_consumeable_usage(self) end
+        local used = copier or self
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
+            play_sound('timpani')
+            local j = create_card('Joker', G.jokers, true, nil, nil, nil, nil, 'sou')
+            j:set_edition({ negative = true }, true)
+            j:add_to_deck()
+            G.jokers:emplace(j)
+            check_for_unlock({ type = 'spawn_legendary' })
+            used:juice_up(0.3, 0.5)
+            log('Violet Vessel Soul: ' .. tostring(j.config.center.key) .. ', Negative')
+            return true
+        end }))
+        delay(0.6)
+        return
+    end
+    return ref_use_consumeable(self, area, copier)
+end
+
+local function bounties_tab()
+    local st = G.GAME and G.GAME.ntgbb
+    local taken = (st and st.taken) or {}
+    local list, total = {}, 0
+    for _, key in ipairs(BB.order) do
+        local n = taken[key] or 0
+        if n > 0 and G.P_CENTERS[key] then
+            list[#list + 1] = { key = key, n = n }
+            total = total + n
+        end
+    end
+    if not list[1] then
+        return { n = G.UIT.ROOT, config = { align = 'cm', colour = G.C.CLEAR, padding = 0.2, minh = 4 }, nodes = {
+            { n = G.UIT.T, config = { text = 'No bounties yet', scale = 0.6, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
+        } }
+    end
+    local per_row = 7
+    local nrows = math.ceil(#list / per_row)
+    local k = (nrows <= 2 and 0.9) or (nrows == 3 and 0.72) or 0.58
+    local rows, row = {}, nil
+    for i, item in ipairs(list) do
+        if (i - 1) % per_row == 0 then
+            row = { n = G.UIT.R, config = { align = 'cm', padding = 0.04, no_fill = true }, nodes = {} }
+            rows[#rows + 1] = row
+        end
+        local area = CardArea(G.ROOM.T.x + 0.2 * G.ROOM.T.w / 2, G.ROOM.T.h, G.CARD_W * k, G.CARD_H * k,
+            { card_limit = 1, type = 'title', highlight_limit = 0, card_w = G.CARD_W * k })   -- card_w centres a scaled card (dump/cardarea.lua:507)
+        local card = Card(area.T.x + area.T.w / 2, area.T.y, G.CARD_W * k, G.CARD_H * k, nil, G.P_CENTERS[item.key],
+            { bypass_discovery_center = true, bypass_discovery_ui = true, bypass_lock = true })
+        card:start_materialize(nil, i > 1)
+        area:emplace(card)
+        row.nodes[#row.nodes + 1] = { n = G.UIT.C, config = { align = 'cm', padding = 0.03, no_fill = true }, nodes = {
+            { n = G.UIT.R, config = { align = 'cm' }, nodes = { { n = G.UIT.O, config = { object = area } } } },
+            { n = G.UIT.R, config = { align = 'cm', padding = 0.02, minw = G.CARD_W * k }, nodes = {
+                { n = G.UIT.C, config = { align = 'cm', r = 0.08, padding = 0.04, minw = 0.7, colour = BOSS_RED }, nodes = {
+                    { n = G.UIT.T, config = { text = 'x' .. item.n, scale = 0.4, colour = G.C.WHITE, shadow = true } },
+                } },
+            } },
+        } }
+    end
+    local nodes = {
+        { n = G.UIT.R, config = { align = 'cm', padding = 0.05 }, nodes = {
+            { n = G.UIT.T, config = { text = total .. (total == 1 and ' bounty' or ' bounties') .. ' taken this run',
+                scale = 0.45, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
+        } },
+    }
+    for _, r in ipairs(rows) do nodes[#nodes + 1] = r end
+    return { n = G.UIT.ROOT, config = { align = 'cm', colour = G.C.CLEAR, padding = 0.1 }, nodes = nodes }
+end
+BB.bounties_tab = bounties_tab   -- read by the rig tests
+
+local building_run_info = false
+local ref_run_info = G.UIDEF.run_info
+function G.UIDEF.run_info(...)
+    building_run_info = true
+    local ok, ret = pcall(ref_run_info, ...)
+    building_run_info = false
+    if not ok then error(ret, 0) end
+    return ret
+end
+
+local ref_create_tabs = create_tabs
+function create_tabs(args)
+    if building_run_info and cfg.enabled and args and type(args.tabs) == 'table' then
+        building_run_info = false
+        local tab = { label = 'Bounties', tab_definition_function = bounties_tab }
+        local at = #args.tabs + 1
+        local vouchers = localize('b_vouchers')
+        for i, t in ipairs(args.tabs) do
+            if t and t.label == vouchers then at = i + 1 end
+        end
+        table.insert(args.tabs, at, tab)
+    end
+    return ref_create_tabs(args)
+end
+
+local warned_v1 = false
+local ref_start_run = Game.start_run
+function Game:start_run(args)
+    BB.wrap_use_card()
+    BB.open = nil
+    BB.picker = nil
+    BB.picked = nil
+    BB.shop_ready = false
+    BB.shop_loading = false
+    BB.deferred_shop = false
+    local ret = ref_start_run(self, args)
+    run_state()
+    G.GAME.bossbounty_rate = G.GAME.bossbounty_rate or 0
+    BB.saved = (G.STATE == G.STATES.SHOP)
+    local v1 = SMODS.Mods and SMODS.Mods.BossRewards
+    if v1 and v1.can_load and v1.config and v1.config.enabled ~= false and not warned_v1 then
+        warned_v1 = true
+        log('WARNING: BossRewards is also enabled. Both open a pack at Cash Out; turn one off for this run.')
+    end
+    log('Run ' .. ((args and args.savetext) and 'continued' or 'started') .. ': v' .. tostring(THIS_MOD.version)
+        .. ', queue ' .. #G.GAME.ntgbb.queue .. ', test_mode=' .. tostring(cfg.test_mode))
+    return ret
+end
+
+cfg.test_boss = cfg.test_boss or 'bl_manacle'
+
+local function test_list()
+    local t = {}
+    for _, center in ipairs(BB.order) do t[#t + 1] = BB.blind_of[center] end
+    return t
+end
+
+local function in_idle_shop()
+    return cfg.enabled and cfg.test_mode and G.STAGE == G.STAGES.RUN and G.STATE == G.STATES.SHOP
+        and not G.SETTINGS.paused and not BB.open and BB.shop_ready and G.shop
+        and not G.booster_pack and not G.pack_cards
+end
+
+SMODS.Keybind {
+    key = 'test_grant', key_pressed = 'g', held_keys = { 'lctrl' }, event = 'pressed',
+    action = function(self)
+        if not in_idle_shop() then return end
+        BB.enqueue(cfg.test_boss, {}, true)
+        save_run()
+    end,
+}
+
+SMODS.Keybind {
+    key = 'test_force', key_pressed = 'h', held_keys = { 'lctrl' }, event = 'pressed',
+    action = function(self)
+        if not in_idle_shop() then return end
+        G.GAME.round_resets.blind_choices.Boss = cfg.test_boss
+        log('Test: next boss forced to ' .. cfg.test_boss)
+        save_run()
+    end,
+}
+
+local function boss_name(k) return (G.P_BLINDS[k] and G.P_BLINDS[k].name) or k end
+
+G.FUNCS.ntgbb_test_boss = function(args)
+    local list = test_list()
+    cfg.test_boss = list[args.to_key] or cfg.test_boss
+end
+
+local function text_row(text, scale)
+    return { n = G.UIT.R, config = { align = 'cm', padding = 0.03 },
+        nodes = { { n = G.UIT.T, config = { text = text, scale = scale or 0.32, colour = G.C.UI.TEXT_LIGHT } } } }
+end
+
+THIS_MOD.config_tab = function()
+    local list, names, cur = test_list(), {}, 1
+    for i, k in ipairs(list) do
+        names[i] = boss_name(k)
+        if k == cfg.test_boss then cur = i end
+    end
+    return {
+        n = G.UIT.ROOT, config = { align = 'cm', padding = 0.1, colour = G.C.CLEAR },
+        nodes = {
+            { n = G.UIT.R, config = { align = 'cm', padding = 0.05 }, nodes = {
+                create_toggle({ label = 'Enable Boss Bounties', ref_table = cfg, ref_value = 'enabled' }) } },
+            text_row('Every Boss Blind pays its own bounty at Cash Out.'),
+            { n = G.UIT.R, config = { align = 'cm', padding = 0.05 }, nodes = {
+                create_toggle({ label = 'Test mode', ref_table = cfg, ref_value = 'test_mode' }) } },
+            text_row('In a shop: Left Ctrl + G gives this boss\'s bounty,'),
+            text_row('Left Ctrl + H makes it the next Boss Blind.'),
+            { n = G.UIT.R, config = { align = 'cm', padding = 0.05 }, nodes = {
+                create_option_cycle({ label = 'Test boss', options = names, current_option = cur,
+                    opt_callback = 'ntgbb_test_boss', w = 4.5, scale = 0.8, colour = BOSS_RED }) } },
+        },
+    }
+end
