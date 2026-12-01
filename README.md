@@ -1,6 +1,9 @@
 # The bounties
 Every Boss Blind in Balatro pays its own bounty. Beat the boss, and Cash Out opens a small pack holding that boss's reward.
 
+## install 
+For Windows Operating Systems First go 
+
 ## What This does
 
 Each boss will always pay the same bounty, so the boss that you face will always give the same reward. Bounties also stack: if you beat the same boss twice, you get its reward, twice.
