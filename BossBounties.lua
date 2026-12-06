@@ -82,6 +82,7 @@ function BB.draw_chip(card, blind, key)
     local s = center and chip_sprite(blind)
     if not s then return end
     local vt = center.vt
+    if not (vt and vt.w and vt.h) then return end
     local k = vt.scale or 1 
     local mx = k * vt.w * (71 - 34) / 2 / 71
     local my = k * vt.h * (CHIP_Y[key] or 17) / 95
