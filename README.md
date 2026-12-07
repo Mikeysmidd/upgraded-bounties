@@ -127,7 +127,7 @@ Each boss will always pay the same bounty, so the boss that you face will always
 - **The Arm's levels** skip any hand the next boss debuffs.
 - **Disabled bosses still pay.** If Chicot or Luchador disabled the boss, The Mouth levels the last hand you played, The Tooth pays double what it took ($0 if nothing), and The Pillar still pays for the cards you played.
 
-
+Heres the video https://youtu.be/nKoRF92QHnc
 ### Config
 - **enable boss bounties** (on by default).
 - **Test mode** (Usually off by default). 
