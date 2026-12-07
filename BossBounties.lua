@@ -1,27 +1,24 @@
--- I am SOOOOO lost, VS code is yelling at me that theres problems but like... IDK
-
 local THIS_MOD = SMODS.current_mod
-local cfg = THIS_MOD.config
+local cfg      = THIS_MOD.config
 
-if cfg.enabled   == nil then cfg.enabled = true end
+if cfg.enabled   == nil then cfg.enabled   = true  end
 if cfg.test_mode == nil then cfg.test_mode = false end
-
 local CONFIG_VERSION = 1
 if cfg.cfg_version ~= CONFIG_VERSION then cfg.cfg_version = CONFIG_VERSION end
 
-local BOSS_RED = HEX('AD5353')
+local BOSS_RED = HEX('AD5353')   
 local RED_DARK = HEX('7A3A3A')
 
 local BB = {
-    order = {},
-    by_blind = {},
-    blind_of = {},
-    label = {},
+    order = {},      
+    by_blind = {},   
+    blind_of = {},   
+    label = {},      
     saved = true, shop_ready = false, shop_loading = false,
     open = nil, deferred_shop = false,
 }
-THIS_MOD.BB = BB
-local function log(msg) sendInfoMessage(msg,'BossBounties') end
+
+THIS_MOD.BB = BB   local function log(msg) sendInfoMessage(msg, 'BossBounties') end
 
 local function run_state()
     local g = G.GAME
@@ -51,12 +48,13 @@ SMODS.ConsumableType {
         undiscovered = { name = 'Not Discovered', text = { 'Beat this Boss Blind', 'to see its bounty' } },
     },
 }
+
 local function juice(card, sound)
-    G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function ()
+    G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
         play_sound(sound or 'tarot1')
         card:juice_up(0.3, 0.5)
         return true
-    end}))
+    end }))
 end
 
 local CHIP_Y = { hook = 17, club = 17, goad = 17, head = 17, window = 17, manacle = 17, psychic = 17, pillar = 17, house = 17, wall = 17, wheel = 17, arm = 17, fish = 17, water = 17, mouth = 17, needle = 17, flint = 17, mark = 17, tooth = 17, eye = 17, plant = 17, serpent = 17, ox = 17, acorn = 17, bell = 28, heart = 28, leaf = 17, vessel = 28 }
@@ -67,7 +65,7 @@ local function chip_sprite(blind)
     local b = G.P_BLINDS and G.P_BLINDS[blind]
     if not (atlas and b and b.pos) then return nil end
     local s = BB.chips[blind]
-    if s and s.atlas == atlas and not s.REMOVED then return s end 
+    if s and s.atlas == atlas and not s.REMOVED then return s end
     s = AnimatedSprite(0, 0, 1, 1, atlas, b.pos)
     s.states.hover.can = false
     s.states.click.can = false
@@ -81,9 +79,8 @@ function BB.draw_chip(card, blind, key)
     local center = card and card.children and card.children.center
     local s = center and chip_sprite(blind)
     if not s then return end
-    local vt = center.vt
-    if not (vt and vt.w and vt.h) then return end
-    local k = vt.scale or 1 
+    local vt = center.VT
+    local k = vt.scale or 1
     local mx = k * vt.w * (71 - 34) / 2 / 71
     local my = k * vt.h * (CHIP_Y[key] or 17) / 95
     local r = vt.r or 0
@@ -91,7 +88,7 @@ function BB.draw_chip(card, blind, key)
         local c, sn = math.cos(r), math.sin(r)
         mx, my = mx * c - my * sn, mx * sn + my * c
     end
-    s.roll.draw_major = card
+    s.role.draw_major = card
     s:draw_shader('dissolve', nil, nil, nil, center, 0, 0, mx, my)
 end
 
@@ -102,7 +99,7 @@ local function bounty(def)
         set = 'BossBounty',
         atlas = 'bounties',
         pos = def.pos,
-        name = 'Bounty: ' .. def.boss,   -- what the RunLogger writes
+        name = 'Bounty: ' .. def.boss,  
         loc_txt = { name = def.boss .. ' Bounty', text = def.text },
         config = {},
         cost = 0,
@@ -127,7 +124,7 @@ end
 
 local function printed_suit(c)
     if SMODS.has_no_suit(c) then return nil end
-    return c.base and c.base.suit 
+    return c.base and c.base.suit
 end
 
 local function face_by_rank(c)
@@ -135,16 +132,15 @@ local function face_by_rank(c)
     local r = c.base and SMODS.Ranks[c.base.value]
     return r and r.face and true or false
 end
-
 local function buff_cards(match, field, amount, colour)
     local n = 0
-    for _,c in ipairs(G.playing_cards or {}) do
+    for _, c in ipairs(G.playing_cards or {}) do
         if match(c) then
             c.ability[field] = (c.ability[field] or 0) + amount
             n = n + 1
         end
     end
-    return n 
+    return n
 end
 
 local function suit_bounty(def)
@@ -155,12 +151,11 @@ local function suit_bounty(def)
             'gains {C:chips}+20{} Chips, permanently',
             '{C:inactive}(Cards you own now, by printed suit){}',
         },
-        use = function (self, card)
+        use = function(self, card)
             juice(card)
-            local n = buff_cards(function (c) return printed_suit(c) == def.suit end, 'perma_bonus', 20)
+            local n = buff_cards(function(c) return printed_suit(c) == def.suit end, 'perma_bonus', 20)
             log(def.boss .. ' bounty: +20 chips on ' .. n .. ' ' .. def.suit)
             delay(0.6)
-            
         end,
     }
 end
@@ -169,25 +164,23 @@ suit_bounty { key = 'club',   blind = 'bl_club',   boss = 'The Club',   pos = { 
 suit_bounty { key = 'goad',   blind = 'bl_goad',   boss = 'The Goad',   pos = { x = 2, y = 0 }, suit = 'Spades',   single = 'Spade',   colour = 'spades' }
 suit_bounty { key = 'head',   blind = 'bl_head',   boss = 'The Head',   pos = { x = 3, y = 0 }, suit = 'Hearts',   single = 'Heart',   colour = 'hearts' }
 suit_bounty { key = 'window', blind = 'bl_window', boss = 'The Window', pos = { x = 4, y = 0 }, suit = 'Diamonds', single = 'Diamond', colour = 'diamonds' }
---- Manacle
+
 bounty {
-    key = 'manacle', blind = 'bl_manacle', boss = 'The Manacle', pos = { x = 5, y = 0},
-    text = { '{C:attention}+1{} hand size' }, 
+    key = 'manacle', blind = 'bl_manacle', boss = 'The Manacle', pos = { x = 5, y = 0 },
+    text = { '{C:attention}+1{} hand size' },
     use = function(self, card) juice(card); G.hand:change_size(1); delay(0.6) end,
 }
---- Psychic
-bounty{
+
+bounty {
     key = 'psychic', blind = 'bl_psychic', boss = 'The Psychic', pos = { x = 6, y = 0 },
     text = { '{C:attention}+1{} card slot', 'available in the shop' },
-    use = function (self, card)
+    use = function(self, card)
         juice(card)
-        local n = buff_cards(function (c) return c.ability.ntgbb_pillar end, 'perma_bonus' , 20)
-        for _, c in ipairs(G.playing_cards or {}) do c.ability.ntgbb_pillar = nil end
-        log('The Pillar bounty: +20 chips on ' .. n .. 'cards')
+        G.E_MANAGER:add_event(Event({ func = function() change_shop_size(1); return true end }))
         delay(0.6)
     end,
 }
---- Pillar
+
 bounty {
     key = 'pillar', blind = 'bl_pillar', boss = 'The Pillar', pos = { x = 0, y = 1 },
     text = {
@@ -207,15 +200,15 @@ local function queue_sub(kind)
     local st = run_state()
     table.insert(st.queue, 1, { kind = kind })
     BB.saved = false
-    log( 'Pack queued: ' .. kind)
+    log('Pack queued: ' .. kind)
 end
---- House
+
 bounty {
     key = 'house', blind = 'bl_house', boss = 'The House', pos = { x = 1, y = 1 },
     text = { 'Open a free', '{C:attention}Mega Standard Pack{}' },
     use = function(self, card) juice(card); queue_sub('standard') end,
 }
---- Wall
+
 bounty {
     key = 'wall', blind = 'bl_wall', boss = 'The Wall', pos = { x = 2, y = 1 },
     text = { 'Every future blind needs', '{C:attention}10%{} fewer chips', '{C:inactive}(Repeats multiply){}' },
@@ -228,21 +221,21 @@ bounty {
         delay(0.6)
     end,
 }
---- Wheel
+
 bounty {
     key = 'wheel', blind = 'bl_wheel', boss = 'The Wheel', pos = { x = 3, y = 1 },
-    text = {'Gain a {C:dark_edition}Negative{}', '{C:attention}Oops! All 6s{}' },
-    use = function (self, card)
-        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function ()
+    text = { 'Gain a {C:dark_edition}Negative{}', '{C:attention}Oops! All 6s{}' },
+    use = function(self, card)
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
             play_sound('timpani')
             SMODS.add_card({ key = 'j_oops', area = G.jokers, edition = 'e_negative' })
             card:juice_up(0.3, 0.5)
             return true
-        end}))
+        end }))
         delay(0.6)
-    end
+    end,
 }
---- Arm
+
 bounty {
     key = 'arm', blind = 'bl_arm', boss = 'The Arm', pos = { x = 4, y = 1 },
     text = {
@@ -250,7 +243,7 @@ bounty {
         'every hand you play gains',
         '{C:attention}+1{} level for its type',
     },
-    use =function (self, card)
+    use = function(self, card)
         juice(card)
         local st = run_state()
         st.arm_pending = st.arm_pending + 1
@@ -258,13 +251,13 @@ bounty {
         delay(0.6)
     end,
 }
---- Fish
+
 bounty {
     key = 'fish', blind = 'bl_fish', boss = 'The Fish', pos = { x = 5, y = 1 },
-    text = { '{C:red}+1{} discard, permanently'},
-    use = function (self, card) juice(card); queue_sub('arcana') end,
+    text = { 'Open a free', '{C:attention}Mega Arcana Pack{}' },
+    use = function(self, card) juice(card); queue_sub('arcana') end,
 }
---- Water
+
 bounty {
     key = 'water', blind = 'bl_water', boss = 'The Water', pos = { x = 6, y = 1 },
     text = { '{C:red}+1{} discard, permanently' },
@@ -275,7 +268,7 @@ bounty {
         delay(0.6)
     end,
 }
---- Mouth
+
 bounty {
     key = 'mouth', blind = 'bl_mouth', boss = 'The Mouth', pos = { x = 0, y = 2 },
     text = { 'The hand type you played', 'gains {C:attention}+2{} levels' },
@@ -288,51 +281,49 @@ bounty {
         end
     end,
 }
---- Needle
+
 bounty {
     key = 'needle', blind = 'bl_needle', boss = 'The Needle', pos = { x = 1, y = 2 },
-    text = { '{C:blue}+1{} hand, permanently' }, 
-    use = function (self, card)
+    text = { '{C:blue}+1{} hand, permanently' },
+    use = function(self, card)
         juice(card)
-        G.GAME.round_resets.hands = G.GAME.round_resets.hands + 1 
+        G.GAME.round_resets.hands = G.GAME.round_resets.hands + 1
         ease_hands_played(1)
         delay(0.6)
     end,
 }
---- Mark
+
 bounty {
     key = 'mark', blind = 'bl_mark', boss = 'The Mark', pos = { x = 3, y = 2 },
-    text = { 'Every Jack, Queen and King', 'in your deck gains {C:mult}+2{}', 'permanently' },
-    use = function (self, card)
+    text = { 'Every Jack, Queen and King', 'in your deck gains {C:mult}+2{} Mult,', 'permanently' },
+    use = function(self, card)
         juice(card)
         local n = buff_cards(face_by_rank, 'perma_mult', 2)
         log('The Mark bounty: +2 Mult on ' .. n .. ' face cards')
         delay(0.6)
     end,
 }
---- Tooth
+
 bounty {
-    key = 'tooth', blind = 'bl_tooth', boss = 'The Tooth', pos = { x = 4, y = 2},
+    key = 'tooth', blind = 'bl_tooth', boss = 'The Tooth', pos = { x = 4, y = 2 },
     text = { 'Get back {C:money}double{} what', 'The Tooth took from you' },
-    use = function (self, card, data)
+    use = function(self, card, data)
         local n = tonumber(data.tooth) or 0
-        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function ()
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
             play_sound('timpani')
             card:juice_up(0.3, 0.5)
             if n > 0 then ease_dollars(2 * n, true) end
             return true
-        end}))
-        log('The Tooth bounty: took $' .. n .. ', pays $' .. 2* n)
+        end }))
+        log('The Tooth bounty: took $' .. n .. ', pays $' .. 2 * n)
         delay(0.6)
     end,
 }
---[[ Eye
-this is basically just a copy of the black hole, planet card
-]]
+
 bounty {
-    key = 'eye', blind = 'bl_eye', boss = 'The Eye', pos = { x = 5, y = 2},
+    key = 'eye', blind = 'bl_eye', boss = 'The Eye', pos = { x = 5, y = 2 },
     text = { '{C:attention}+1{} level to', 'every poker hand' },
-    use = function (self, card)
+    use = function(self, card)
         update_hand_text({ sound = 'button', volume = 0.7, pitch = 0.8, delay = 0.3 }, { handname = localize('k_all_hands'), chips = '...', mult = '...', level = '' })
         G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.2, func = function()
             play_sound('tarot1'); card:juice_up(0.8, 0.5); G.TAROT_INTERRUPT_PULSE = true; return true end }))
@@ -348,22 +339,22 @@ bounty {
         update_hand_text({ sound = 'button', volume = 0.7, pitch = 1.1, delay = 0 }, { mult = 0, chips = 0, handname = '', level = '' })
     end,
 }
---- Plant
+
 bounty {
-    key = 'plant', blind = 'bl_plant', boss = 'The Plant', pos = { x = 6, y = 2},
-    text = { 'Every Jack, Queen, and King', 'in your deck gains {C:chips}+20{} Chips', 'permanently' }, 
-    use = function (self, card)
+    key = 'plant', blind = 'bl_plant', boss = 'The Plant', pos = { x = 6, y = 2 },
+    text = { 'Every Jack, Queen and King', 'in your deck gains {C:chips}+20{} Chips,', 'permanently' },
+    use = function(self, card)
         juice(card)
         local n = buff_cards(face_by_rank, 'perma_bonus', 20)
         log('The Plant bounty: +20 chips on ' .. n .. ' face cards')
         delay(0.6)
     end,
 }
---- Ox
+
 bounty {
-    key = 'ox', blind = 'bl_ox', boss = 'The Ox', pos = { x = 1, y = 3}, 
+    key = 'ox', blind = 'bl_ox', boss = 'The Ox', pos = { x = 1, y = 3 },
     text = { '{C:money}+$5{} maximum interest', 'per round', '{C:inactive}(Interest cap +$25){}' },
-    use = function (self, card)
+    use = function(self, card)
         juice(card, 'timpani')
         local st = run_state()
         st.interest_bonus = st.interest_bonus + 25
@@ -372,35 +363,31 @@ bounty {
         delay(0.6)
     end,
 }
---[[ Leaf
-basically another antimatter.
-]]
+
 bounty {
     key = 'leaf', blind = 'bl_final_leaf', boss = 'Verdant Leaf', pos = { x = 5, y = 3 },
     text = { '{C:dark_edition}+1{} Joker slot' },
-    use = function (self, card)
+    use = function(self, card)
         juice(card)
-        G.E_MANAGER:add_event(Event({ func = function ()
-           if G.jokers then G.jokers.config.card_limit = G.jokers.config.card_limit + 1 end
-           return true
-        end}))
+        G.E_MANAGER:add_event(Event({ func = function()
+            if G.jokers then G.jokers.config.card_limit = G.jokers.config.card_limit + 1 end
+            return true
+        end }))
         delay(0.6)
     end,
 }
---[[ Vessel
-gives a free soul card (aka legendary jonkler)
-]]
+
 bounty {
     key = 'vessel', blind = 'bl_final_vessel', boss = 'Violet Vessel', pos = { x = 6, y = 3 },
     text = {
-        'Gain a {C:dark_edition}Negative{} {C:spectral} The Soul{}.',
-        'Its {C:legendary,E:1}legendary{} is {C:dark_edition}Negative{} too', 
-        '{C:inactive}(Usable with a full Joker){}',
+        'Gain a {C:dark_edition}Negative{} {C:spectral}The Soul{}.',
+        'Its {C:legendary,E:1}Legendary{} is {C:dark_edition}Negative{} too',
+        '{C:inactive}(Usable with a full Joker row){}',
     },
-    use = function (self, card)
-        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function ()
+    use = function(self, card)
+        G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
             play_sound('timpani')
-            local soul = SMODS.add_card({ key = 'c_soul', area = G.consumables, edition = 'e_negative' })
+            local soul = SMODS.add_card({ key = 'c_soul', area = G.consumeables, edition = 'e_negative' })
             soul.ability.ntgbb_vessel = true
             card:juice_up(0.3, 0.5)
             return true
@@ -418,7 +405,7 @@ local function describe_front(key)
     local f = G.P_CARDS[key]
     if not f then return tostring(key) end
     local ok1, r = pcall(localize, f.value, 'ranks')
-    local ok2, r = pcall(localize, f.suit, 'suits_plural')
+    local ok2, s = pcall(localize, f.suit, 'suits_plural')
     r = (ok1 and type(r) == 'string' and r ~= 'ERROR') and r or f.value
     s = (ok2 and type(s) == 'string' and s ~= 'ERROR') and s or f.suit
     return r .. ' of ' .. s
@@ -567,7 +554,7 @@ local function idle_colour() return darken(G.C.JOKER_GREY, 0.1) end
 local function visible_hands()
     local out = {}
     for _, h in ipairs(G.handlist or {}) do
-        if G.GAME.hands[h] and SMODS.is_poker_hand_visible(h) then out[#out+1] = h end
+        if G.GAME.hands[h] and SMODS.is_poker_hand_visible(h) then out[#out + 1] = h end
     end
     return out
 end
@@ -646,7 +633,7 @@ local function enh_add(self, card, silent)
         table.remove(self.highlighted, i)
         h:highlight(false)
     end
-    self.highlighted[#self.highlighted+1] = card
+    self.highlighted[#self.highlighted + 1] = card
     card:highlight(true)
     P.enh[card.ntgbb_row] = card.ntgbb_enh
     picker_status()
@@ -733,8 +720,6 @@ local function picker_definition()
         { n = G.UIT.R, config = { align = 'cm', padding = 0.15 }, nodes = {
             { n = G.UIT.T, config = { ref_table = P, ref_value = 'status', scale = 0.4, colour = LIGHT, shadow = true } },
         } },
-        --- v1: built WITH its button, cleared by the func while the choice is not valid
-        --- (an element only becomes clickable if built with a button, dump/engine/ui.lua:391).
         picker_button('Confirm', 0.5, 0.75, G.C.UI.BACKGROUND_INACTIVE, 'ntgbb_picker_confirm', 'ntgbb_picker_can_confirm'),
         picker_button(localize('b_back'), 0.45, 0.6, G.C.ORANGE, 'ntgbb_picker_back', nil),
     } }
@@ -761,7 +746,12 @@ local function picker_definition()
     })
 end
 
--- continue of the serpent
+local function open_entry()
+    local st = G.GAME and G.GAME.ntgbb
+    local e = st and st.queue and st.queue[1]
+    if e and BB.open and not BB.open.kind and e.boss == BB.open.blind then return e end
+end
+
 local function roll_serpent()
     local t = {}
     for i = 1, 3 do
@@ -781,8 +771,6 @@ function BB.open_picker(card, spec)
             for _, fk in ipairs(e.data.fronts) do
                 if G.P_CARDS[fk] then BB.picker.fronts[#BB.picker.fronts + 1] = fk end
             end
-            --- A saved card that no longer exists (a removed rank or suit mod) would leave
-            --- a screen that can never confirm: roll again and keep the new roll.
             if #BB.picker.fronts == 0 then
                 e.data.fronts = roll_serpent()
                 for _, fk in ipairs(e.data.fronts) do BB.picker.fronts[#BB.picker.fronts + 1] = fk end
@@ -791,7 +779,6 @@ function BB.open_picker(card, spec)
     end
     picker_status()
     G.SETTINGS.paused = true
-    --- As View Deck does (smods/src/overrides.lua:908); closing clears it
     G.VIEWING_DECK = true
     G.FUNCS.overlay_menu { definition = picker_definition(), config = { no_esc = true } }
     log('Picker opened: ' .. spec.title)
@@ -886,7 +873,6 @@ function BB.wrap_use_card()
         local card = e and e.config and e.config.ref_table
         local spec = card and card.config and card.config.center and PICKERS[card.config.center.key]
         if spec and G.pack_cards and card.area == G.pack_cards and not (BB.picked and BB.picked.card == card) then
-            --- The Use button is one-press; hand it back for after Back.
             e.disable_button = nil
             BB.open_picker(card, spec)
             return
@@ -909,8 +895,6 @@ local function picker_bounty(def)
     bounty(def)
 end
 
---- (below will follow SMODS.destroy_cards)
-
 picker_bounty {
     key = 'hook', blind = 'bl_hook', boss = 'The Hook', pos = { x = 0, y = 0 },
     text = {
@@ -930,7 +914,6 @@ picker_bounty {
             play_sound('tarot1')
             card:juice_up(0.3, 0.5)
             SMODS.destroy_cards(picks, nil, true)
-            --- v1: a card something protects goes back to the deck, never left in play.
             for _, c in ipairs(picks) do
                 if not c.getting_sliced and c.area == G.play then draw_card(G.play, G.deck, 50, 'up', nil, c) end
             end
@@ -973,7 +956,6 @@ picker_bounty {
         local pick = take_pick(card)
         if not (pick and pick.fronts and pick.fronts[1]) then log('The Serpent bounty: nothing picked'); return end
         local new_cards = {}
-        --- Created in an event, after the bounty card's juice, as Cerulean Bell and Marble do.
         G.E_MANAGER:add_event(Event({ trigger = 'after', delay = 0.4, func = function()
             play_sound('tarot1')
             card:juice_up(0.3, 0.5)
@@ -1318,14 +1300,13 @@ end
 THIS_MOD.calculate = function(self, context)
     if not cfg.enabled then return end
     if context.starting_shop then
-        BB.shop_ready = true   -- a fresh shop is built and filled (dump/game.lua:3352)
+        BB.shop_ready = true   
         return
     end
     if not context.main_eval or context.individual or context.repetition then return end
     local st = run_state()
 
     if context.setting_blind then
-        --- A new blind is being played (not called on a skip, dump/functions/button_callbacks.lua:2817).
         st.arm_active, st.arm_pending = st.arm_pending, 0
         st.tooth_taken = 0
         for _, c in ipairs(G.playing_cards or {}) do c.ability.ntgbb_pillar = nil end
@@ -1337,14 +1318,11 @@ THIS_MOD.calculate = function(self, context)
         end
 
     elseif context.after then
-        --- Flagged even when Chicot or Luchador disabled it: the boss still pays (decision 7).
         if blind_key() == 'bl_pillar' then
             for _, c in ipairs(context.full_hand or {}) do c.ability.ntgbb_pillar = true end
         end
 
     elseif context.press_play then
-        --- The Tooth charges $1 per played card in an event (dump/blind.lua:532-541); this
-        --- event runs after it, with the same cards in play (verify_B).
         if blind_key() == 'bl_tooth' and not G.GAME.blind.disabled then
             G.E_MANAGER:add_event(Event({ func = function()
                 local s = run_state()
@@ -1364,10 +1342,6 @@ THIS_MOD.calculate = function(self, context)
                 data.tooth = st.tooth_taken
             end
             if context.game_over then
-                --- end_of_round also fires when the boss kills you (dump/functions/state_events.lua:96-107);
-                --- Mr. Bones can still save the run in this same pass, and the game only settles it
-                --- right after (SMODS.saved, :108, then G.STATE = GAME_OVER, :114-115). So decide in an
-                --- event that runs once that has happened: saved pays (decision 3), a real loss pays nothing.
                 G.E_MANAGER:add_event(Event({ func = function()
                     if G.STATE ~= G.STATES.GAME_OVER then
                         log('Beaten ' .. tostring(key) .. ' (saved from a loss)')
@@ -1533,7 +1507,7 @@ local function bounties_tab()
             rows[#rows + 1] = row
         end
         local area = CardArea(G.ROOM.T.x + 0.2 * G.ROOM.T.w / 2, G.ROOM.T.h, G.CARD_W * k, G.CARD_H * k,
-            { card_limit = 1, type = 'title', highlight_limit = 0, card_w = G.CARD_W * k })   -- card_w centres a scaled card (dump/cardarea.lua:507)
+            { card_limit = 1, type = 'title', highlight_limit = 0, card_w = G.CARD_W * k })   
         local card = Card(area.T.x + area.T.w / 2, area.T.y, G.CARD_W * k, G.CARD_H * k, nil, G.P_CENTERS[item.key],
             { bypass_discovery_center = true, bypass_discovery_ui = true, bypass_lock = true })
         card:start_materialize(nil, i > 1)
@@ -1556,7 +1530,7 @@ local function bounties_tab()
     for _, r in ipairs(rows) do nodes[#nodes + 1] = r end
     return { n = G.UIT.ROOT, config = { align = 'cm', colour = G.C.CLEAR, padding = 0.1 }, nodes = nodes }
 end
-BB.bounties_tab = bounties_tab   -- read by the rig tests
+BB.bounties_tab = bounties_tab  
 
 local building_run_info = false
 local ref_run_info = G.UIDEF.run_info
